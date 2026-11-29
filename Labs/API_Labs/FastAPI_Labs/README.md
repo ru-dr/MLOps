@@ -15,6 +15,43 @@ The workflow involves the following steps:
 1. Training a Decision Tree Classifier on Iris Dataset.
 2. Serving the trained model as an API using FastAPI and uvicorn.
 
+## Changes from the original lab
+
+| Area | Original | Now |
+|------|----------|-----|
+| README run command | `uvicorn app:main` (fails) | `uvicorn main:app` |
+| Model path | `../model/iris_model.pkl`, only worked when run from `src/` | Resolved from the file location, works from any directory (e.g. `uvicorn main:app --app-dir src`) |
+| Model loading | Loaded from disk on every request | Loaded once at startup (`lru_cache` plus FastAPI `lifespan`), so a missing model fails at boot with a clear message |
+| Input validation | Any float accepted, including negatives | Each measurement must be `> 0` and `< 50` cm, otherwise 422 |
+| `/predict` response | `{"response": 0}` | `{"response": 0, "species": "setosa", "confidence": 1.0}` (`response` kept for backward compatibility) |
+| New endpoint | none | `POST /predict/batch`: 1 to 100 flowers per request |
+| New endpoint | none | `GET /model/info`: test accuracy and per-class scores from training |
+| Training | No evaluation | `train.py` prints test accuracy and writes `model/metrics.json` |
+| Data split | Random | Stratified, so each species is 15 test / 35 train |
+| Tests | none | 18 pytest tests in `tests/` (species predictions, validation errors, batch limits, accuracy guard, stratified split) |
+| Dependencies | `scikit-learn==1.5.1`, `fastapi[all]==0.111.1` (won't install on recent Python) | Lower-bound pins, plus `pytest` and `httpx` |
+
+### Running the tests
+
+From the lab root, after training:
+```bash
+cd src && python train.py && cd ..
+pytest -q tests
+```
+
+### Example requests
+
+```bash
+curl -X POST localhost:8000/predict -H 'content-type: application/json' \
+  -d '{"sepal_length":7.7,"sepal_width":3.0,"petal_length":6.1,"petal_width":2.3}'
+# {"response":2,"species":"virginica","confidence":1.0}
+
+curl -X POST localhost:8000/predict/batch -H 'content-type: application/json' \
+  -d '{"flowers":[{"sepal_length":5.1,"sepal_width":3.5,"petal_length":1.4,"petal_width":0.2}]}'
+
+curl localhost:8000/model/info
+```
+
 ## Setting up the lab
 
 1. Create a virtual environment(e.g. **fastapi_lab1_env**).
@@ -28,13 +65,17 @@ mlops_labs
     ├── assets/
     ├── fastapi_lab1_env/
     ├── model/
-    │   └── iris_model.pkl
+    │   ├── iris_model.pkl
+    │   └── metrics.json
     ├── src/
     │   ├── __init__.py
     │   ├── data.py
     │   ├── main.py
     │   ├── predict.py
     │   └── train.py
+    ├── tests/
+    │   ├── conftest.py
+    │   └── test_api.py
     ├── README.md
     └── requirements.txt
 ```
@@ -54,7 +95,7 @@ Note:
     ```
 3. To serve the trained model as an API, run:
     ```bash
-    uvicorn app:main --reload
+    uvicorn main:app --reload
     ```
 4. Testing endpoints - to view the documentation of your api model you can use [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs) (or) [http://localhost:8000/docs](http://localhost:8000/docs) after you run you run your FastAPI app.
     

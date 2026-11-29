@@ -1,6 +1,9 @@
-import numpy as np
 from sklearn.datasets import load_iris
 from sklearn.model_selection import train_test_split
+
+# Class index -> species name, in the order sklearn's load_iris() encodes targets.
+SPECIES = ["setosa", "versicolor", "virginica"]
+
 
 def load_data():
     """
@@ -14,14 +17,18 @@ def load_data():
     y = iris.target
     return X, y
 
+
 def split_data(X, y):
     """
     Split the data into training and testing sets.
+    Stratified so each species keeps the same share in train and test.
     Args:
         X (numpy.ndarray): The features of the dataset.
         y (numpy.ndarray): The target values of the dataset.
     Returns:
         X_train, X_test, y_train, y_test (tuple): The split dataset.
     """
-    X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=12)
+    X_train, X_test, y_train, y_test = train_test_split(
+        X, y, test_size=0.3, random_state=12, stratify=y
+    )
     return X_train, X_test, y_train, y_test
